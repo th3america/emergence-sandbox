@@ -1,0 +1,34 @@
+name: Greyfoot one-time mirror backup
+on:
+  push:
+    branches: [backup/gf-mirror-20261126]
+    paths: [.github/workflows/gf-mirror-backup.yml]
+permissions:
+  contents: read
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Clone and verify public repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p mirrors output
+          for repo in th3america projects Sparkitecture001 emergence-sandbox evidence-pointer-checker jobbers-local-worker rogue-core principles-of-reality-verification reality-verification-workbench; do
+            git clone --mirror "https://github.com/th3america/${repo}.git" "mirrors/${repo}.git"
+            git -C "mirrors/${repo}.git" fsck --full
+            printf '%s\n' "$repo" >> output/verified-repositories.txt
+            git -C "mirrors/${repo}.git" show-ref >> output/ref-manifest.txt
+          done
+          tar -czf output/github-mirrors-20261126.tar.gz -C mirrors .
+          (cd output && sha256sum github-mirrors-20261126.tar.gz > SHA256SUMS)
+          cat output/verified-repositories.txt output/SHA256SUMS
+      - name: Store verified archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: gf-github-mirrors-20261126
+          path: output/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
